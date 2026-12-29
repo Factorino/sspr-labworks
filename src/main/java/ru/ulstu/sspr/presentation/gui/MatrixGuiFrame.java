@@ -9,12 +9,15 @@ import java.awt.Rectangle;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.Closeable;
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.BorderFactory;
+import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
@@ -24,34 +27,39 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableColumn;
 
 import ru.ulstu.sspr.application.dto.GenerateMatrixResponse;
 import ru.ulstu.sspr.application.dto.MatrixStorageMode;
+import ru.ulstu.sspr.application.dto.SaveMatrixRequest;
+import ru.ulstu.sspr.application.dto.SaveMatrixResponse;
 import ru.ulstu.sspr.application.dto.SortMatrixResponse;
+import ru.ulstu.sspr.application.interactor.CompareMatrixFilesInteractor;
 import ru.ulstu.sspr.application.interactor.CreateLargeMatrixInteractor;
+import ru.ulstu.sspr.application.interactor.SaveMatrixToFileInteractor;
 import ru.ulstu.sspr.application.interactor.SortMatrixRowsInteractor;
 import ru.ulstu.sspr.domain.model.Matrix;
 import ru.ulstu.sspr.domain.model.MatrixGenerationSpec;
 import ru.ulstu.sspr.presentation.common.MatrixTextFormatter;
 
 /**
- * Multithreaded Swing GUI frame for Lab 2.1: generates and displays large numeric
- * matrices (1000x1000 to 20000x20000 and higher) on a single dedicated background
- * thread while keeping the UI responsive, and executes Variant 20 row sorting.
+ * Main Swing frame for Lab 2.2 combining large-matrix generation, Variant 20
+ * row sorting, text-file saving, and live row-by-row file comparison.
  */
 public final class MatrixGuiFrame extends JFrame {
     private static final long serialVersionUID = 1L;
 
-    private static final int WINDOW_WIDTH = 1_120;
-    private static final int WINDOW_HEIGHT = 720;
-    private static final int MINIMUM_WIDTH = 860;
-    private static final int MINIMUM_HEIGHT = 540;
+    private static final int WINDOW_WIDTH = 1_140;
+    private static final int WINDOW_HEIGHT = 740;
+    private static final int MINIMUM_WIDTH = 980;
+    private static final int MINIMUM_HEIGHT = 560;
     private static final int PANEL_GAP = 8;
     private static final int TABLE_ROW_HEIGHT = 22;
     private static final int ROW_HEADER_COLUMN_WIDTH = 84;
@@ -66,10 +74,19 @@ public final class MatrixGuiFrame extends JFrame {
     private static final Color ROW_HEADER_BACKGROUND = new Color(242, 244, 247);
 
     private static final String WINDOW_TITLE = "Генератор матриц";
+    private static final String TAB_MATRIX = "Матрица";
+    private static final String TAB_COMPARE = "Сравнение файлов";
+
     private static final String MENU_FILE = "Файл";
+    private static final String MENU_SAVE = "Сохранить матрицу...";
     private static final String MENU_EXIT = "Выход";
     private static final String MENU_HELP = "Справка";
     private static final String MENU_ABOUT = "О программе";
+
+    private static final String FILE_FILTER_DESC = "Текстовые файлы матриц (*.txt)";
+    private static final String FILE_FILTER_EXT = "txt";
+    private static final String FILE_EXTENSION_DOT = ".txt";
+
     private static final String PROGRESS_EMPTY = "";
     private static final String PROGRESS_ZERO = "0%";
     private static final String PROGRESS_FULL = "100%";
@@ -82,11 +99,13 @@ public final class MatrixGuiFrame extends JFrame {
             "Генерация: %d / %d строк (%d%%)";
     private static final String STATUS_GENERATED_FORMAT =
             "Сгенерирована матрица %d×%d (%s, %s) за %s";
-    private static final String STATUS_CANCELLED = "Генерация отменена пользователем.";
+    private static final String STATUS_CANCELLED = "Операция отменена пользователем.";
     private static final String STATUS_SORTING =
             "Выполняется сортировка строк по возрастанию первых элементов...";
     private static final String STATUS_SORTED_FORMAT =
             "Строки упорядочены по возрастанию первых элементов (%d×%d) за %s";
+    private static final String STATUS_SAVING_FORMAT = "Сохранение в файл: %d / %d строк (%d%%)";
+    private static final String STATUS_SAVED_FORMAT = "Сохранено %d строк в «%s» за %s";
     private static final String STATUS_JUMPED_FORMAT = "Переход к ячейке [%d, %d]";
 
     private static final String TYPE_FRACTIONAL = "дробные";
@@ -97,14 +116,19 @@ public final class MatrixGuiFrame extends JFrame {
     private static final String DIALOG_ERROR_TITLE = "Ошибка";
     private static final String ERR_NULL_CREATE_INTERACTOR = "createMatrixInteractor must not be null";
     private static final String ERR_NULL_SORT_INTERACTOR = "sortMatrixInteractor must not be null";
+    private static final String ERR_NULL_SAVE_INTERACTOR = "saveMatrixInteractor must not be null";
+    private static final String ERR_NULL_COMPARE_INTERACTOR = "compareFilesInteractor must not be null";
     private static final String ERR_GENERATION_FAILED_FORMAT = "Ошибка генерации матрицы: %s";
     private static final String ERR_SORT_FAILED_FORMAT = "Ошибка сортировки матрицы: %s";
+    private static final String ERR_SAVE_FAILED_FORMAT = "Ошибка сохранения файла: %s";
 
     private static final String GENERATOR_THREAD_NAME = "matrix-generator-worker";
     private static final String SORTER_THREAD_NAME = "matrix-sorter-worker";
+    private static final String SAVER_THREAD_NAME = "matrix-file-saver-worker";
 
     private final transient CreateLargeMatrixInteractor createMatrixInteractor;
     private final transient SortMatrixRowsInteractor sortMatrixInteractor;
+    private final transient SaveMatrixToFileInteractor saveMatrixInteractor;
 
     private final MatrixParametersPanel parametersPanel = new MatrixParametersPanel();
     private final MatrixTableModel tableModel = new MatrixTableModel();
@@ -112,15 +136,18 @@ public final class MatrixGuiFrame extends JFrame {
     private final JTable matrixTable = new JTable(tableModel);
     private final JProgressBar progressBar = new JProgressBar(0, PROGRESS_MAX_PERCENT);
     private final JLabel statusLabel = new JLabel(STATUS_READY);
-    private final JPanel extensionPanel = new JPanel(new BorderLayout(PANEL_GAP, PANEL_GAP));
+    private final JMenuItem saveMenuItem = new JMenuItem(MENU_SAVE);
+    private final MatrixComparisonPanel comparisonPanel;
 
     private transient Matrix ownedBaseMatrix;
     private transient Matrix displayedMatrix;
-    private transient Thread activeWorkerThread;
+    private transient Thread activeMatrixThread;
 
     public MatrixGuiFrame(
             CreateLargeMatrixInteractor createMatrixInteractor,
-            SortMatrixRowsInteractor sortMatrixInteractor
+            SortMatrixRowsInteractor sortMatrixInteractor,
+            SaveMatrixToFileInteractor saveMatrixInteractor,
+            CompareMatrixFilesInteractor compareFilesInteractor
     ) {
         super(WINDOW_TITLE);
         this.createMatrixInteractor = Objects.requireNonNull(
@@ -131,6 +158,12 @@ public final class MatrixGuiFrame extends JFrame {
                 sortMatrixInteractor,
                 ERR_NULL_SORT_INTERACTOR
         );
+        this.saveMatrixInteractor = Objects.requireNonNull(
+                saveMatrixInteractor,
+                ERR_NULL_SAVE_INTERACTOR
+        );
+        Objects.requireNonNull(compareFilesInteractor, ERR_NULL_COMPARE_INTERACTOR);
+        this.comparisonPanel = new MatrixComparisonPanel(compareFilesInteractor);
 
         configureWindow();
         setJMenuBar(buildMenuBar());
@@ -154,16 +187,12 @@ public final class MatrixGuiFrame extends JFrame {
         return error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
     }
 
-    public JPanel extensionPanel() {
-        return extensionPanel;
-    }
-
-    public Matrix displayedMatrix() {
-        return displayedMatrix;
-    }
-
-    public void setStatusMessage(String message) {
-        statusLabel.setText(message);
+    private static Path ensureTxtExtension(File selectedFile) {
+        String name = selectedFile.getName();
+        if (name.toLowerCase(Locale.ROOT).endsWith(FILE_EXTENSION_DOT)) {
+            return selectedFile.toPath();
+        }
+        return selectedFile.toPath().resolveSibling(name + FILE_EXTENSION_DOT);
     }
 
     private void configureWindow() {
@@ -177,6 +206,11 @@ public final class MatrixGuiFrame extends JFrame {
         JMenuBar menuBar = new JMenuBar();
 
         JMenu fileMenu = new JMenu(MENU_FILE);
+        saveMenuItem.setEnabled(false);
+        saveMenuItem.addActionListener(event -> startMatrixSave());
+        fileMenu.add(saveMenuItem);
+        fileMenu.addSeparator();
+
         JMenuItem exitItem = new JMenuItem(MENU_EXIT);
         exitItem.addActionListener(event -> dispatchEvent(new WindowEvent(this, WindowEvent.WINDOW_CLOSING)));
         fileMenu.add(exitItem);
@@ -211,29 +245,37 @@ public final class MatrixGuiFrame extends JFrame {
         JPanel root = new JPanel(new BorderLayout(PANEL_GAP, PANEL_GAP));
         root.setBorder(BorderFactory.createEmptyBorder(PANEL_GAP, PANEL_GAP, PANEL_GAP, PANEL_GAP));
 
+        JTabbedPane tabs = new JTabbedPane();
+        tabs.addTab(TAB_MATRIX, buildMatrixTab());
+        tabs.addTab(TAB_COMPARE, comparisonPanel);
+
+        root.add(tabs, BorderLayout.CENTER);
+        setContentPane(root);
+    }
+
+    private JPanel buildMatrixTab() {
+        JPanel tab = new JPanel(new BorderLayout(PANEL_GAP, PANEL_GAP));
+        tab.setBorder(BorderFactory.createEmptyBorder(PANEL_GAP, 0, 0, 0));
+
         JPanel topStack = new JPanel(new BorderLayout(PANEL_GAP, PANEL_GAP));
         topStack.add(parametersPanel, BorderLayout.NORTH);
         topStack.add(navigationBar, BorderLayout.SOUTH);
-
-        JPanel centerStack = new JPanel(new BorderLayout(PANEL_GAP, PANEL_GAP));
-        centerStack.add(new JScrollPane(matrixTable), BorderLayout.CENTER);
-        centerStack.add(extensionPanel, BorderLayout.SOUTH);
 
         JPanel statusPanel = new JPanel(new BorderLayout(PANEL_GAP, 0));
         statusPanel.add(statusLabel, BorderLayout.CENTER);
         statusPanel.add(progressBar, BorderLayout.EAST);
 
-        root.add(topStack, BorderLayout.NORTH);
-        root.add(centerStack, BorderLayout.CENTER);
-        root.add(statusPanel, BorderLayout.SOUTH);
-
-        setContentPane(root);
+        tab.add(topStack, BorderLayout.NORTH);
+        tab.add(new JScrollPane(matrixTable), BorderLayout.CENTER);
+        tab.add(statusPanel, BorderLayout.SOUTH);
+        return tab;
     }
 
     private void bindEvents() {
         parametersPanel.onGenerate(this::startMatrixGeneration);
-        parametersPanel.onCancel(this::cancelActiveWorker);
+        parametersPanel.onCancel(this::cancelActiveMatrixWorker);
         parametersPanel.onSort(this::startMatrixSorting);
+        parametersPanel.onSave(this::startMatrixSave);
 
         navigationBar.onFirstColumns(() -> navigateColumns(0));
         navigationBar.onPreviousColumns(() -> navigateColumns(
@@ -248,7 +290,8 @@ public final class MatrixGuiFrame extends JFrame {
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent event) {
-                cancelActiveWorker();
+                cancelActiveMatrixWorker();
+                comparisonPanel.cancelActiveComparison();
                 closeMatrixQuietly(ownedBaseMatrix);
                 ownedBaseMatrix = null;
                 displayedMatrix = null;
@@ -266,6 +309,7 @@ public final class MatrixGuiFrame extends JFrame {
         }
 
         parametersPanel.setGenerationBusy(true, displayedMatrix != null);
+        saveMenuItem.setEnabled(false);
         progressBar.setIndeterminate(false);
         progressBar.setValue(0);
         progressBar.setString(PROGRESS_ZERO);
@@ -279,7 +323,7 @@ public final class MatrixGuiFrame extends JFrame {
                 GENERATOR_THREAD_NAME
         );
         worker.setDaemon(true);
-        activeWorkerThread = worker;
+        activeMatrixThread = worker;
         worker.start();
     }
 
@@ -291,13 +335,76 @@ public final class MatrixGuiFrame extends JFrame {
         try {
             GenerateMatrixResponse response = createMatrixInteractor.execute(
                     spec,
-                    (completed, total) -> reportProgressIfDue(completed, total, reportStep, lastReportedRow)
+                    (completed, total) -> reportProgressIfDue(
+                            completed,
+                            total,
+                            reportStep,
+                            lastReportedRow,
+                            STATUS_PROGRESS_FORMAT
+                    )
             );
             SwingUtilities.invokeLater(() -> onGenerationSucceeded(response));
         } catch (CancellationException e) {
-            SwingUtilities.invokeLater(this::onGenerationCancelled);
+            SwingUtilities.invokeLater(this::onMatrixOperationCancelled);
         } catch (RuntimeException e) {
             SwingUtilities.invokeLater(() -> onGenerationFailed(e));
+        }
+    }
+
+    private void startMatrixSave() {
+        Matrix current = displayedMatrix;
+        if (current == null) {
+            return;
+        }
+
+        JFileChooser chooser = new JFileChooser();
+        chooser.setFileFilter(new FileNameExtensionFilter(FILE_FILTER_DESC, FILE_FILTER_EXT));
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+
+        Path targetPath = ensureTxtExtension(chooser.getSelectedFile());
+        SaveMatrixRequest request = new SaveMatrixRequest(current, targetPath);
+
+        parametersPanel.setSavingBusy(true, true);
+        saveMenuItem.setEnabled(false);
+        progressBar.setIndeterminate(false);
+        progressBar.setValue(0);
+        progressBar.setString(PROGRESS_ZERO);
+
+        int reportStep = Math.max(1, current.rows() / PROGRESS_UPDATES_TARGET);
+        AtomicInteger lastReportedRow = new AtomicInteger(0);
+
+        Thread saver = new Thread(
+                () -> runSaveWorker(request, reportStep, lastReportedRow),
+                SAVER_THREAD_NAME
+        );
+        saver.setDaemon(true);
+        activeMatrixThread = saver;
+        saver.start();
+    }
+
+    private void runSaveWorker(
+            SaveMatrixRequest request,
+            int reportStep,
+            AtomicInteger lastReportedRow
+    ) {
+        try {
+            SaveMatrixResponse response = saveMatrixInteractor.execute(
+                    request,
+                    (completed, total) -> reportProgressIfDue(
+                            completed,
+                            total,
+                            reportStep,
+                            lastReportedRow,
+                            STATUS_SAVING_FORMAT
+                    )
+            );
+            SwingUtilities.invokeLater(() -> onSaveSucceeded(response));
+        } catch (CancellationException e) {
+            SwingUtilities.invokeLater(this::onMatrixOperationCancelled);
+        } catch (RuntimeException e) {
+            SwingUtilities.invokeLater(() -> onSaveFailed(e));
         }
     }
 
@@ -305,24 +412,25 @@ public final class MatrixGuiFrame extends JFrame {
             int completed,
             int total,
             int reportStep,
-            AtomicInteger lastReportedRow
+            AtomicInteger lastReportedRow,
+            String statusTemplate
     ) {
         int previous = lastReportedRow.get();
         boolean due = completed == total || completed - previous >= reportStep;
         if (due && lastReportedRow.compareAndSet(previous, completed)) {
             int percent = (int) ((completed * PERCENT_SCALE) / total);
-            SwingUtilities.invokeLater(() -> updateGenerationProgress(completed, total, percent));
+            SwingUtilities.invokeLater(() -> updateProgressUi(completed, total, percent, statusTemplate));
         }
     }
 
-    private void updateGenerationProgress(int completedRows, int totalRows, int percent) {
+    private void updateProgressUi(int completedRows, int totalRows, int percent, String statusTemplate) {
         progressBar.setValue(percent);
         progressBar.setString(percent + PERCENT_SUFFIX);
-        statusLabel.setText(String.format(Locale.ROOT, STATUS_PROGRESS_FORMAT, completedRows, totalRows, percent));
+        statusLabel.setText(String.format(Locale.ROOT, statusTemplate, completedRows, totalRows, percent));
     }
 
     private void onGenerationSucceeded(GenerateMatrixResponse response) {
-        activeWorkerThread = null;
+        activeMatrixThread = null;
         Matrix previousBase = ownedBaseMatrix;
         Matrix generated = response.matrix();
 
@@ -333,6 +441,7 @@ public final class MatrixGuiFrame extends JFrame {
         closeMatrixQuietly(previousBase);
 
         parametersPanel.setGenerationBusy(false, true);
+        saveMenuItem.setEnabled(true);
         progressBar.setValue(PROGRESS_MAX_PERCENT);
         progressBar.setString(PROGRESS_FULL);
         navigationBar.updateState(displayedMatrix, tableModel);
@@ -352,20 +461,52 @@ public final class MatrixGuiFrame extends JFrame {
         ));
     }
 
-    private void onGenerationCancelled() {
-        activeWorkerThread = null;
-        parametersPanel.setGenerationBusy(false, displayedMatrix != null);
+    private void onSaveSucceeded(SaveMatrixResponse response) {
+        activeMatrixThread = null;
+        parametersPanel.setSavingBusy(false, displayedMatrix != null);
+        saveMenuItem.setEnabled(displayedMatrix != null);
+        progressBar.setValue(PROGRESS_MAX_PERCENT);
+        progressBar.setString(PROGRESS_FULL);
+        comparisonPanel.suggestSavedFile(response.targetFile());
+
+        statusLabel.setText(String.format(
+                Locale.ROOT,
+                STATUS_SAVED_FORMAT,
+                response.rowsWritten(),
+                response.targetFile().getFileName(),
+                MatrixTextFormatter.formatDuration(response.elapsedNanos())
+        ));
+    }
+
+    private void onMatrixOperationCancelled() {
+        activeMatrixThread = null;
+        boolean hasMatrix = displayedMatrix != null;
+        parametersPanel.setGenerationBusy(false, hasMatrix);
+        parametersPanel.setSavingBusy(false, hasMatrix);
+        saveMenuItem.setEnabled(hasMatrix);
         progressBar.setValue(0);
         progressBar.setString(PROGRESS_EMPTY);
         statusLabel.setText(STATUS_CANCELLED);
     }
 
     private void onGenerationFailed(RuntimeException error) {
-        activeWorkerThread = null;
-        parametersPanel.setGenerationBusy(false, displayedMatrix != null);
+        activeMatrixThread = null;
+        boolean hasMatrix = displayedMatrix != null;
+        parametersPanel.setGenerationBusy(false, hasMatrix);
+        saveMenuItem.setEnabled(hasMatrix);
         progressBar.setValue(0);
         progressBar.setString(PROGRESS_EMPTY);
         showError(String.format(Locale.ROOT, ERR_GENERATION_FAILED_FORMAT, extractErrorMessage(error)));
+    }
+
+    private void onSaveFailed(RuntimeException error) {
+        activeMatrixThread = null;
+        boolean hasMatrix = displayedMatrix != null;
+        parametersPanel.setSavingBusy(false, hasMatrix);
+        saveMenuItem.setEnabled(hasMatrix);
+        progressBar.setValue(0);
+        progressBar.setString(PROGRESS_EMPTY);
+        showError(String.format(Locale.ROOT, ERR_SAVE_FAILED_FORMAT, extractErrorMessage(error)));
     }
 
     private void startMatrixSorting() {
@@ -375,13 +516,14 @@ public final class MatrixGuiFrame extends JFrame {
         }
 
         parametersPanel.setSortingBusy(true, true);
+        saveMenuItem.setEnabled(false);
         progressBar.setIndeterminate(true);
         progressBar.setString(PROGRESS_EMPTY);
         statusLabel.setText(STATUS_SORTING);
 
         Thread sorter = new Thread(() -> runSortWorker(current), SORTER_THREAD_NAME);
         sorter.setDaemon(true);
-        activeWorkerThread = sorter;
+        activeMatrixThread = sorter;
         sorter.start();
     }
 
@@ -395,7 +537,7 @@ public final class MatrixGuiFrame extends JFrame {
     }
 
     private void onSortSucceeded(SortMatrixResponse response) {
-        activeWorkerThread = null;
+        activeMatrixThread = null;
         Matrix sorted = response.sortedMatrix();
         int preservedOffset = tableModel.columnOffset();
 
@@ -405,6 +547,7 @@ public final class MatrixGuiFrame extends JFrame {
         applyTableColumnWidths();
 
         parametersPanel.setSortingBusy(false, true);
+        saveMenuItem.setEnabled(true);
         progressBar.setIndeterminate(false);
         progressBar.setValue(PROGRESS_MAX_PERCENT);
         progressBar.setString(PROGRESS_FULL);
@@ -420,16 +563,18 @@ public final class MatrixGuiFrame extends JFrame {
     }
 
     private void onSortFailed(RuntimeException error) {
-        activeWorkerThread = null;
-        parametersPanel.setSortingBusy(false, displayedMatrix != null);
+        activeMatrixThread = null;
+        boolean hasMatrix = displayedMatrix != null;
+        parametersPanel.setSortingBusy(false, hasMatrix);
+        saveMenuItem.setEnabled(hasMatrix);
         progressBar.setIndeterminate(false);
         progressBar.setValue(0);
         progressBar.setString(PROGRESS_EMPTY);
         showError(String.format(Locale.ROOT, ERR_SORT_FAILED_FORMAT, extractErrorMessage(error)));
     }
 
-    private void cancelActiveWorker() {
-        Thread worker = activeWorkerThread;
+    private void cancelActiveMatrixWorker() {
+        Thread worker = activeMatrixThread;
         if (worker != null) {
             worker.interrupt();
         }

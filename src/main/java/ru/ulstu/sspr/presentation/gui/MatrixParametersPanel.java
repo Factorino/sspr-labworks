@@ -34,6 +34,8 @@ final class MatrixParametersPanel extends JPanel {
     private static final int CONTROL_WIDTH = 164;
     private static final int DIM_FIELD_WIDTH = 74;
     private static final int CROSS_LABEL_WIDTH = 16;
+    private static final int ACTION_BUTTON_WIDTH = 148;
+    private static final int ACTION_GAP = 8;
     private static final Color CARD_BORDER_COLOR = new Color(214, 218, 224);
 
     private static final String LABEL_MIN_VALUE = "Минимальное число";
@@ -56,10 +58,13 @@ final class MatrixParametersPanel extends JPanel {
     private static final String BTN_CANCEL = "Отменить";
     private static final String BTN_SORT = "Упорядочить строки";
     private static final String BTN_SORTING = "Сортирую...";
+    private static final String BTN_SAVE = "Сохранить в файл";
+    private static final String BTN_SAVING = "Сохраняю...";
 
     private static final String TOOLTIP_GENERATE = "Сгенерировать матрицу в отдельном фоновом потоке";
     private static final String TOOLTIP_SORT = "Упорядочить строки матрицы по возрастанию первых элементов";
-    private static final String TOOLTIP_CANCEL = "Прервать текущую генерацию матрицы";
+    private static final String TOOLTIP_SAVE = "Сохранить текущую матрицу в текстовый файл";
+    private static final String TOOLTIP_CANCEL = "Прервать текущую операцию";
     private static final String TOOLTIP_NUMBER_TYPE = "Выбор генерации целых или дробных чисел";
     private static final String TOOLTIP_PRESET = "Быстрый выбор стандартного или увеличенного размера матрицы";
 
@@ -77,6 +82,7 @@ final class MatrixParametersPanel extends JPanel {
 
     private final JButton generateButton = new JButton(BTN_GENERATE);
     private final JButton sortButton = new JButton(BTN_SORT);
+    private final JButton saveButton = new JButton(BTN_SAVE);
     private final JButton cancelButton = new JButton(BTN_CANCEL);
 
     private boolean updatingDimensionsFromPreset;
@@ -122,17 +128,31 @@ final class MatrixParametersPanel extends JPanel {
         sortButton.addActionListener(event -> listener.run());
     }
 
+    void onSave(Runnable listener) {
+        saveButton.addActionListener(event -> listener.run());
+    }
+
     void setGenerationBusy(boolean busy, boolean hasMatrix) {
         generateButton.setEnabled(!busy);
         generateButton.setText(busy ? BTN_GENERATING : BTN_GENERATE);
         cancelButton.setEnabled(busy);
         sortButton.setEnabled(!busy && hasMatrix);
+        saveButton.setEnabled(!busy && hasMatrix);
     }
 
     void setSortingBusy(boolean busy, boolean hasMatrix) {
         generateButton.setEnabled(!busy);
         sortButton.setEnabled(!busy && hasMatrix);
         sortButton.setText(busy ? BTN_SORTING : BTN_SORT);
+        saveButton.setEnabled(!busy && hasMatrix);
+    }
+
+    void setSavingBusy(boolean busy, boolean hasMatrix) {
+        generateButton.setEnabled(!busy);
+        sortButton.setEnabled(!busy && hasMatrix);
+        saveButton.setEnabled(!busy && hasMatrix);
+        saveButton.setText(busy ? BTN_SAVING : BTN_SAVE);
+        cancelButton.setEnabled(busy);
     }
 
     MatrixGenerationSpec parseGenerationSpec() {
@@ -169,15 +189,19 @@ final class MatrixParametersPanel extends JPanel {
         sizePresetComboBox.setSelectedItem(SizePreset.SIZE_1000);
         sizePresetComboBox.setToolTipText(TOOLTIP_PRESET);
 
-        generateButton.setPreferredSize(fullControlSize);
-        sortButton.setPreferredSize(fullControlSize);
-        cancelButton.setPreferredSize(fullControlSize);
+        Dimension actionSize = new Dimension(ACTION_BUTTON_WIDTH, CONTROL_HEIGHT);
+        generateButton.setPreferredSize(actionSize);
+        sortButton.setPreferredSize(actionSize);
+        saveButton.setPreferredSize(actionSize);
+        cancelButton.setPreferredSize(actionSize);
 
         generateButton.setToolTipText(TOOLTIP_GENERATE);
         sortButton.setToolTipText(TOOLTIP_SORT);
+        saveButton.setToolTipText(TOOLTIP_SAVE);
         cancelButton.setToolTipText(TOOLTIP_CANCEL);
         cancelButton.setEnabled(false);
         sortButton.setEnabled(false);
+        saveButton.setEnabled(false);
     }
 
     private void bindPresetSync() {
@@ -289,17 +313,24 @@ final class MatrixParametersPanel extends JPanel {
     private JPanel buildActionsGroup() {
         JPanel group = new JPanel(new GridBagLayout());
         GridBagConstraints gbc = new GridBagConstraints();
-        gbc.gridx = 0;
-        gbc.insets = new Insets(CELL_PADDING, 0, CELL_PADDING, 0);
         gbc.anchor = GridBagConstraints.WEST;
 
+        gbc.gridx = 0;
         gbc.gridy = 0;
+        gbc.insets = new Insets(CELL_PADDING, 0, CELL_PADDING, ACTION_GAP);
         group.add(generateButton, gbc);
 
-        gbc.gridy = 1;
+        gbc.gridx = 1;
+        gbc.insets = new Insets(CELL_PADDING, 0, CELL_PADDING, 0);
         group.add(sortButton, gbc);
 
-        gbc.gridy = 2;
+        gbc.gridx = 0;
+        gbc.gridy = 1;
+        gbc.insets = new Insets(CELL_PADDING, 0, CELL_PADDING, ACTION_GAP);
+        group.add(saveButton, gbc);
+
+        gbc.gridx = 1;
+        gbc.insets = new Insets(CELL_PADDING, 0, CELL_PADDING, 0);
         group.add(cancelButton, gbc);
         return group;
     }
