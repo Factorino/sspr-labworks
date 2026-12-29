@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  === Maven project model (Part 2 base — Variant 20) ==========================
+  === Maven project model (Lab 2.1 — Multithreaded Swing GUI) =================
 
-  Shared core configuration for Part 2 laboratory works (Labs 2.1-2.6):
-    * Java 21 (LTS) compiler settings and UTF-8 encoding
-    * JUnit 5 test dependencies for domain, application, and presentation tests
-    * Large matrix model, generator, Variant 20 row sorter, and benchmark timer
+  Extends the Part 2 Variant 20 base with a responsive Swing GUI, single
+  background generation thread, virtualized table view, and disk-paged storage
+  for large matrices (1000x1000 to 20000x20000 and beyond).
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -22,7 +21,7 @@
     <!-- === Project metadata =============================================== -->
 
     <name>sspr</name>
-    <description>Базовый модуль части 2 (вариант 20): большие матрицы, сортировка строк и замер времени (УлГТУ)</description>
+    <description>Лабораторная работа 2.1: многопоточное GUI-приложение для генерации и сортировки больших матриц (УлГТУ)</description>
 
     <!-- === Build and dependency versions ================================== -->
 
@@ -35,6 +34,7 @@
         <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
         <maven-surefire-plugin.version>3.5.2</maven-surefire-plugin.version>
         <maven-jar-plugin.version>3.4.2</maven-jar-plugin.version>
+        <app.mainClass>ru.ulstu.sspr.main.Application</app.mainClass>
     </properties>
 
     <!-- === Dependencies =================================================== -->
@@ -68,6 +68,13 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <version>${maven-jar-plugin.version}</version>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <mainClass>${app.mainClass}</mainClass>
+                        </manifest>
+                    </archive>
+                </configuration>
             </plugin>
         </plugins>
     </build>
