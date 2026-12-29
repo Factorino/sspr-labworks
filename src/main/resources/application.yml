@@ -1,0 +1,22 @@
+# --- Spring Boot SOA configuration (Lab 2.5) ---------------------------------
+# Default profile 'standalone' exposes both coordinator and worker endpoints on
+# localhost:8080. For Proxmox LXC deployment use --spring.profiles.active=worker
+# or --spring.profiles.active=coordinator with explicit --sspr.workers URLs.
+
+spring:
+  application:
+    name: sspr-distributed-soa
+  profiles:
+    default: standalone
+
+server:
+  port: 8080
+  tomcat:
+    max-swallow-size: -1
+    max-http-form-post-size: 256MB
+
+sspr:
+  node-id: local-standalone
+  async-threads: 4
+  workers:
+    - http://localhost:8080
