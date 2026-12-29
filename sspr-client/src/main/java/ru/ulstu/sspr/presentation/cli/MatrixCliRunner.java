@@ -9,15 +9,16 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Objects;
 
-import ru.ulstu.sspr.application.dto.ComputeResponse;
+import ru.ulstu.sspr.application.dto.RemoteComputeResponse;
 import ru.ulstu.sspr.application.interactor.SubmitMatrixInteractor;
 import ru.ulstu.sspr.application.port.MatrixCodecPort;
 import ru.ulstu.sspr.domain.model.Matrix;
 import ru.ulstu.sspr.presentation.common.MatrixTextFormatter;
 
 /**
- * Incoming CLI adapter: reads or resolves input matrices, submits them through
- * the submit interactor, and prints formatted output to the console.
+ * Incoming CLI adapter for Service #1 (matrix client): reads or resolves input
+ * matrices, submits them through the submit interactor, and prints remote
+ * service identity and computed results to the console.
  */
 public final class MatrixCliRunner {
     private static final String WHITESPACE_REGEX = "\\s+";
@@ -27,12 +28,18 @@ public final class MatrixCliRunner {
 
     private static final String ERR_NULL_INTERACTOR = "submitInteractor must not be null";
     private static final String ERR_NULL_CODEC = "codec must not be null";
+    private static final String ERR_NULL_CLIENT_IDENTITY = "clientIdentity must not be null";
+    private static final String ERR_NULL_TARGET_URL = "targetUrl must not be null";
     private static final String ERR_NULL_IN = "in must not be null";
     private static final String ERR_NULL_OUT = "out must not be null";
 
-    private static final String LOG_INPUT_MATRIX_FORMAT = "[Client] Input matrix (%dx%d):%n%s%n";
-    private static final String LOG_SENDING = "[Client] Sending matrix to ComputeService...";
-    private static final String LOG_RECEIVED_RESULT_FORMAT = "[Client] Received result from ComputeService: %s%n";
+    private static final String LOG_TARGET_FORMAT = "[Client %s] Target service: %s%n";
+    private static final String LOG_INPUT_MATRIX_FORMAT = "[Client %s] Input matrix (%dx%d):%n%s%n";
+    private static final String LOG_SENDING_FORMAT = "[Client %s] Sending matrix to %s...%n";
+    private static final String LOG_RESOLVED_IP_FORMAT = "[Client %s] Resolved target IP: %s (endpoint %s)%n";
+    private static final String LOG_REMOTE_METADATA_FORMAT =
+            "[Client %s] HTTP %d from server=%s (%s), requestId=#%s in %d ms%n";
+    private static final String LOG_RESULT_FORMAT = "[Client %s] Result: %s%n";
 
     private static final String PROMPT_SIZE = "[Client] Enter matrix size N (for NxN) or '<rows> <cols>': ";
     private static final String PROMPT_ROW_FORMAT = "[Client] Row %d (%d numbers separated by space): ";
@@ -44,32 +51,52 @@ public final class MatrixCliRunner {
 
     private final SubmitMatrixInteractor submitInteractor;
     private final MatrixCodecPort codec;
+    private final String clientIdentity;
+    private final String targetUrl;
     private final InputStream in;
     private final PrintStream out;
-
-    public MatrixCliRunner(SubmitMatrixInteractor submitInteractor, MatrixCodecPort codec, PrintStream out) {
-        this(submitInteractor, codec, System.in, out);
-    }
 
     public MatrixCliRunner(
             SubmitMatrixInteractor submitInteractor,
             MatrixCodecPort codec,
+            String clientIdentity,
+            String targetUrl,
             InputStream in,
             PrintStream out
     ) {
         this.submitInteractor = Objects.requireNonNull(submitInteractor, ERR_NULL_INTERACTOR);
         this.codec = Objects.requireNonNull(codec, ERR_NULL_CODEC);
+        this.clientIdentity = Objects.requireNonNull(clientIdentity, ERR_NULL_CLIENT_IDENTITY);
+        this.targetUrl = Objects.requireNonNull(targetUrl, ERR_NULL_TARGET_URL);
         this.in = Objects.requireNonNull(in, ERR_NULL_IN);
         this.out = Objects.requireNonNull(out, ERR_NULL_OUT);
     }
 
-    public ComputeResponse submitAndDisplay(Matrix matrix) {
-        out.printf(LOG_INPUT_MATRIX_FORMAT, matrix.rows(), matrix.cols(), MatrixTextFormatter.formatMatrix(matrix));
-        out.println(LOG_SENDING);
+    public RemoteComputeResponse submitAndDisplay(Matrix matrix) {
+        out.printf(LOG_TARGET_FORMAT, clientIdentity, targetUrl);
+        out.printf(
+                LOG_INPUT_MATRIX_FORMAT,
+                clientIdentity,
+                matrix.rows(),
+                matrix.cols(),
+                MatrixTextFormatter.formatMatrix(matrix)
+        );
+        out.printf(LOG_SENDING_FORMAT, clientIdentity, targetUrl);
 
-        ComputeResponse response = submitInteractor.execute(matrix);
-        out.printf(LOG_RECEIVED_RESULT_FORMAT, MatrixTextFormatter.formatSummary(response));
-        return response;
+        RemoteComputeResponse remote = submitInteractor.execute(matrix);
+
+        out.printf(LOG_RESOLVED_IP_FORMAT, clientIdentity, remote.resolvedTargetIp(), remote.targetUrl());
+        out.printf(
+                LOG_REMOTE_METADATA_FORMAT,
+                clientIdentity,
+                remote.statusCode(),
+                remote.serverHost(),
+                remote.serverAddress(),
+                remote.requestId(),
+                remote.elapsedMs()
+        );
+        out.printf(LOG_RESULT_FORMAT, clientIdentity, MatrixTextFormatter.formatSummary(remote.result()));
+        return remote;
     }
 
     public Matrix resolveMatrix(
