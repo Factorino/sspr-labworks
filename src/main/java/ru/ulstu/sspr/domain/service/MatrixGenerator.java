@@ -20,86 +20,106 @@ public final class MatrixGenerator {
 
     private static final String ERR_NULL_SPEC = "spec must not be null";
 
-    public Matrix generate(MatrixGenerationSpec spec) {
-        return generate(spec, null);
+    public static boolean fitsInIntRange(MatrixGenerationSpec spec) {
+        Objects.requireNonNull(spec, ERR_NULL_SPEC);
+        if (spec.fractional()) {
+            return false;
+        }
+        double ceilMin = Math.ceil(spec.minValue());
+        double floorMax = Math.floor(spec.maxValue());
+        return ceilMin >= Integer.MIN_VALUE && floorMax <= Integer.MAX_VALUE;
     }
 
-    public Matrix generate(MatrixGenerationSpec spec, GenerationProgressListener progressListener) {
-        Objects.requireNonNull(spec, ERR_NULL_SPEC);
-
-        SplittableRandom rng = new SplittableRandom(spec.seed());
-
-        if (!spec.fractional()) {
-            double ceilMin = Math.ceil(spec.minValue());
-            double floorMax = Math.floor(spec.maxValue());
-            if (ceilMin >= Integer.MIN_VALUE && floorMax <= Integer.MAX_VALUE) {
-                return generateIntMatrix(spec.rows(), spec.cols(), (long) ceilMin, (long) floorMax, rng, progressListener);
+    public static void fillIntSlice(
+            SplittableRandom rng,
+            int[] buffer,
+            int count,
+            MatrixGenerationSpec spec
+    ) {
+        long minInt = (long) Math.ceil(spec.minValue());
+        long maxInt = (long) Math.floor(spec.maxValue());
+        if (minInt == maxInt) {
+            int constantValue = (int) minInt;
+            for (int j = 0; j < count; j++) {
+                buffer[j] = constantValue;
             }
-            return generateWideIntegralMatrix(spec.rows(), spec.cols(), ceilMin, floorMax, rng, progressListener);
+            return;
         }
 
-        return generateFractionalMatrix(spec.rows(), spec.cols(), spec.minValue(), spec.maxValue(), rng, progressListener);
+        long span = maxInt - minInt + 1L;
+        for (int j = 0; j < count; j++) {
+            buffer[j] = (int) (minInt + rng.nextLong(span));
+        }
+    }
+
+    public static void fillWideIntegralSlice(
+            SplittableRandom rng,
+            double[] buffer,
+            int count,
+            MatrixGenerationSpec spec
+    ) {
+        double ceilMin = Math.ceil(spec.minValue());
+        double floorMax = Math.floor(spec.maxValue());
+        for (int j = 0; j < count; j++) {
+            double raw = nextDoubleInRange(rng, ceilMin, floorMax);
+            double rounded = Math.rint(raw);
+            if (Double.compare(rounded, ceilMin) < 0) {
+                rounded = ceilMin;
+            } else if (Double.compare(rounded, floorMax) > 0) {
+                rounded = floorMax;
+            }
+            buffer[j] = normalizeZero(rounded);
+        }
+    }
+
+    public static void fillFractionalSlice(
+            SplittableRandom rng,
+            double[] buffer,
+            int count,
+            MatrixGenerationSpec spec
+    ) {
+        double minValue = spec.minValue();
+        double maxValue = spec.maxValue();
+        for (int j = 0; j < count; j++) {
+            buffer[j] = generateFractionalValue(rng, minValue, maxValue);
+        }
     }
 
     private static IntMatrix generateIntMatrix(
-            int rows,
-            int cols,
-            long minInt,
-            long maxInt,
+            MatrixGenerationSpec spec,
             SplittableRandom rng,
             GenerationProgressListener progressListener
     ) {
-        long span = maxInt - minInt + 1L;
+        int rows = spec.rows();
+        int cols = spec.cols();
         return IntMatrix.build(rows, cols, (rowIndex, rowBuffer) -> {
-            if (minInt == maxInt) {
-                int constantValue = (int) minInt;
-                for (int j = 0; j < cols; j++) {
-                    rowBuffer[j] = constantValue;
-                }
-            } else {
-                for (int j = 0; j < cols; j++) {
-                    rowBuffer[j] = (int) (minInt + rng.nextLong(span));
-                }
-            }
+            fillIntSlice(rng, rowBuffer, cols, spec);
             notifyProgress(progressListener, rowIndex + 1, rows);
         });
     }
 
     private static DoubleMatrix generateWideIntegralMatrix(
-            int rows,
-            int cols,
-            double ceilMin,
-            double floorMax,
+            MatrixGenerationSpec spec,
             SplittableRandom rng,
             GenerationProgressListener progressListener
     ) {
+        int rows = spec.rows();
+        int cols = spec.cols();
         return DoubleMatrix.build(rows, cols, false, (rowIndex, rowBuffer) -> {
-            for (int j = 0; j < cols; j++) {
-                double raw = nextDoubleInRange(rng, ceilMin, floorMax);
-                double rounded = Math.rint(raw);
-                if (Double.compare(rounded, ceilMin) < 0) {
-                    rounded = ceilMin;
-                } else if (Double.compare(rounded, floorMax) > 0) {
-                    rounded = floorMax;
-                }
-                rowBuffer[j] = normalizeZero(rounded);
-            }
+            fillWideIntegralSlice(rng, rowBuffer, cols, spec);
             notifyProgress(progressListener, rowIndex + 1, rows);
         });
     }
 
     private static DoubleMatrix generateFractionalMatrix(
-            int rows,
-            int cols,
-            double minValue,
-            double maxValue,
+            MatrixGenerationSpec spec,
             SplittableRandom rng,
             GenerationProgressListener progressListener
     ) {
+        int rows = spec.rows();
+        int cols = spec.cols();
         return DoubleMatrix.build(rows, cols, true, (rowIndex, rowBuffer) -> {
-            for (int j = 0; j < cols; j++) {
-                rowBuffer[j] = generateFractionalValue(rng, minValue, maxValue);
-            }
+            fillFractionalSlice(rng, rowBuffer, cols, spec);
             notifyProgress(progressListener, rowIndex + 1, rows);
         });
     }
@@ -146,5 +166,24 @@ public final class MatrixGenerator {
         if (progressListener != null) {
             progressListener.onProgress(completedRows, totalRows);
         }
+    }
+
+    public Matrix generate(MatrixGenerationSpec spec) {
+        return generate(spec, null);
+    }
+
+    public Matrix generate(MatrixGenerationSpec spec, GenerationProgressListener progressListener) {
+        Objects.requireNonNull(spec, ERR_NULL_SPEC);
+
+        SplittableRandom rng = new SplittableRandom(spec.seed());
+
+        if (!spec.fractional()) {
+            if (fitsInIntRange(spec)) {
+                return generateIntMatrix(spec, rng, progressListener);
+            }
+            return generateWideIntegralMatrix(spec, rng, progressListener);
+        }
+
+        return generateFractionalMatrix(spec, rng, progressListener);
     }
 }
