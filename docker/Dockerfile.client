@@ -1,0 +1,40 @@
+# --- Lab 1.6 Docker image: matrix-client -------------------------------------
+#
+# Multi-stage build for Service #1 (CLI HTTP client): compiles and tests
+# sspr-core + sspr-client on Maven/JDK 21, then copies only the runtime JARs
+# into a minimal Eclipse Temurin 21 JRE Alpine image.
+#
+# Related files
+#   - pom.xml, sspr-core/pom.xml, sspr-client/pom.xml define the build.
+#   - docker/docker-compose.yml runs this image against matrix-server:8090.
+
+# --- Build stage -------------------------------------------------------------
+
+FROM maven:3.9.9-eclipse-temurin-21-alpine AS build
+
+WORKDIR /workspace
+
+COPY pom.xml .
+COPY sspr-core/pom.xml sspr-core/
+COPY sspr-server/pom.xml sspr-server/
+COPY sspr-client/pom.xml sspr-client/
+
+RUN mvn -B -pl sspr-core,sspr-client -am dependency:go-offline
+
+COPY sspr-core/src sspr-core/src
+COPY sspr-client/src sspr-client/src
+
+RUN mvn -B -pl sspr-core,sspr-client -am test package
+
+# --- Runtime stage -----------------------------------------------------------
+
+FROM eclipse-temurin:21-jre-alpine
+
+WORKDIR /app
+
+COPY --from=build /workspace/sspr-core/target/sspr-core-1.0.0.jar /app/lib/sspr-core-1.0.0.jar
+COPY --from=build /workspace/sspr-client/target/sspr-client-1.0.0.jar /app/sspr-client-1.0.0.jar
+
+ENV COMPUTE_SERVER_URL=http://matrix-server:8090
+
+ENTRYPOINT ["java", "-jar", "/app/sspr-client-1.0.0.jar"]

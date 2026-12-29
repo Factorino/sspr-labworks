@@ -1,0 +1,55 @@
+# --- Lab 1.6 Docker Compose stack --------------------------------------------
+#
+# Connects Service #2 (matrix-server) and Service #1 (matrix-client) on a
+# dedicated bridge network `matrix-net`, starting the client only after the
+# compute server passes its /health check.
+#
+# Usage
+#   docker compose -f docker/docker-compose.yml up --build
+
+# --- Services ----------------------------------------------------------------
+
+services:
+  matrix-server:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.server
+    image: matrix-server:1.0
+    container_name: matrix-server
+    hostname: matrix-server
+    restart: unless-stopped
+    environment:
+      SERVER_HOST: "0.0.0.0"
+      SERVER_PORT: "8090"
+    ports:
+      - "8090:8090"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8090/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    networks:
+      - matrix-net
+
+  matrix-client:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.client
+    image: matrix-client:1.0
+    container_name: matrix-client
+    hostname: matrix-client
+    depends_on:
+      matrix-server:
+        condition: service_healthy
+    environment:
+      COMPUTE_SERVER_URL: "http://matrix-server:8090"
+    networks:
+      - matrix-net
+
+# --- Networks ----------------------------------------------------------------
+
+networks:
+  matrix-net:
+    name: matrix-net
+    driver: bridge

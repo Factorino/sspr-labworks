@@ -1,0 +1,46 @@
+# --- Lab 1.6 Docker image: matrix-server -------------------------------------
+#
+# Multi-stage build for Service #2 (HTTP compute server): compiles and tests
+# sspr-core + sspr-server on Maven/JDK 21, then copies only the runtime JARs
+# into a minimal Eclipse Temurin 21 JRE Alpine image.
+#
+# Related files
+#   - pom.xml, sspr-core/pom.xml, sspr-server/pom.xml define the build.
+#   - docker/docker-compose.yml runs this image on matrix-net with healthcheck.
+
+# --- Build stage -------------------------------------------------------------
+
+FROM maven:3.9.9-eclipse-temurin-21-alpine AS build
+
+WORKDIR /workspace
+
+COPY pom.xml .
+COPY sspr-core/pom.xml sspr-core/
+COPY sspr-server/pom.xml sspr-server/
+COPY sspr-client/pom.xml sspr-client/
+
+RUN mvn -B -pl sspr-core,sspr-server -am dependency:go-offline
+
+COPY sspr-core/src sspr-core/src
+COPY sspr-server/src sspr-server/src
+
+RUN mvn -B -pl sspr-core,sspr-server -am test package
+
+# --- Runtime stage -----------------------------------------------------------
+
+FROM eclipse-temurin:21-jre-alpine
+
+WORKDIR /app
+
+COPY --from=build /workspace/sspr-core/target/sspr-core-1.0.0.jar /app/lib/sspr-core-1.0.0.jar
+COPY --from=build /workspace/sspr-server/target/sspr-server-1.0.0.jar /app/sspr-server-1.0.0.jar
+
+ENV SERVER_HOST=0.0.0.0
+ENV SERVER_PORT=8090
+
+EXPOSE 8090
+
+HEALTHCHECK --interval=5s --timeout=3s --start-period=5s --retries=5 \
+    CMD wget -qO- http://127.0.0.1:8090/health >/dev/null 2>&1 || exit 1
+
+ENTRYPOINT ["java", "-jar", "/app/sspr-server-1.0.0.jar"]
