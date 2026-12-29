@@ -1,23 +1,46 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  === Maven project model =====================================================
+
+  Defines coordinates, Java 21 compiler settings, JUnit 5 test dependencies,
+  and JAR packaging plugins for the sspr repository.
+
+  Related files
+    * docker/Dockerfile runs `mvn test package` using this POM.
+    * Jenkinsfile executes `mvn -B -o test` inside the built Docker image.
+-->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
+
+    <!-- === Project coordinates ============================================ -->
 
     <groupId>ru.ulstu.sspr</groupId>
     <artifactId>sspr</artifactId>
     <version>1.0.0</version>
     <packaging>jar</packaging>
 
+    <!-- === Project metadata =============================================== -->
+
     <name>sspr</name>
     <description>Лабораторные работы по дисциплине «Современные сервисные платформенные решения» (УлГТУ)</description>
+
+    <!-- === Build and dependency versions ================================== -->
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.compiler.release>21</maven.compiler.release>
+
         <junit.version>5.11.4</junit.version>
+        <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
+        <maven-surefire-plugin.version>3.5.2</maven-surefire-plugin.version>
+        <maven-jar-plugin.version>3.4.2</maven-jar-plugin.version>
+        <app.mainClass>ru.ulstu.sspr.main.Application</app.mainClass>
     </properties>
+
+    <!-- === Dependencies =================================================== -->
 
     <dependencies>
         <dependency>
@@ -28,22 +51,33 @@
         </dependency>
     </dependencies>
 
+    <!-- === Build plugins ================================================== -->
+
     <build>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.13.0</version>
+                <version>${maven-compiler-plugin.version}</version>
             </plugin>
+
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.5.2</version>
+                <version>${maven-surefire-plugin.version}</version>
             </plugin>
+
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
-                <version>3.4.2</version>
+                <version>${maven-jar-plugin.version}</version>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <mainClass>${app.mainClass}</mainClass>
+                        </manifest>
+                    </archive>
+                </configuration>
             </plugin>
         </plugins>
     </build>
