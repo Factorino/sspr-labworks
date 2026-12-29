@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  === sspr-server module ======================================================
+
+  Standalone HTTP compute service executing Variant 10 minimum-below-diagonal
+  calculations and exposing /api/min-below-diagonal and /health endpoints.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- === Parent reference =============================================== -->
+
+    <parent>
+        <groupId>ru.ulstu.sspr</groupId>
+        <artifactId>sspr</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <!-- === Module coordinates ============================================= -->
+
+    <artifactId>sspr-server</artifactId>
+    <packaging>jar</packaging>
+
+    <!-- === Properties ===================================================== -->
+
+    <properties>
+        <server.mainClass>ru.ulstu.sspr.main.ServerMain</server.mainClass>
+    </properties>
+
+    <!-- === Dependencies =================================================== -->
+
+    <dependencies>
+        <dependency>
+            <groupId>ru.ulstu.sspr</groupId>
+            <artifactId>sspr-core</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <!-- === Build plugins ================================================== -->
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <mainClass>${server.mainClass}</mainClass>
+                            <addClasspath>true</addClasspath>
+                            <classpathPrefix>lib/</classpathPrefix>
+                        </manifest>
+                    </archive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

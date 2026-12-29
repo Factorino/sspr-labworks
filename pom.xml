@@ -33,6 +33,7 @@
 
     <modules>
         <module>sspr-core</module>
+        <module>sspr-server</module>
     </modules>
 
     <!-- === Build and dependency versions ================================== -->
