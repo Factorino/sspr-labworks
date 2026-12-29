@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  === sspr-core module ========================================================
+
+  Shared domain model, Variant 10 algorithm, DTOs, ports, plain-text codec,
+  and human-readable text formatter used by sspr-server and sspr-client.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- === Parent reference =============================================== -->
+
+    <parent>
+        <groupId>ru.ulstu.sspr</groupId>
+        <artifactId>sspr</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <!-- === Module coordinates ============================================= -->
+
+    <artifactId>sspr-core</artifactId>
+    <packaging>jar</packaging>
+
+    <!-- === Dependencies =================================================== -->
+
+    <dependencies>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>
