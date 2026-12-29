@@ -1,16 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  === Maven project model (Part 2 base — Variant 20) ==========================
+  === Maven project model (Lab 2.5 — Spring Boot SOA) =========================
 
-  Shared core configuration for Part 2 laboratory works (Labs 2.1-2.6):
-    * Java 21 (LTS) compiler settings and UTF-8 encoding
-    * JUnit 5 test dependencies for domain, application, and presentation tests
-    * Large matrix model, generator, Variant 20 row sorter, and benchmark timer
+  Distributed service-oriented Spring Boot 3.4 application (coordinator +
+  worker REST services with @Async CompletableFuture RPC over binary HTTP)
+  for deployment in Proxmox LXC containers (CT 120 and CT 121).
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
+
+    <!-- === Spring Boot parent ============================================= -->
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.4.3</version>
+        <relativePath/>
+    </parent>
 
     <!-- === Project coordinates ============================================ -->
 
@@ -22,28 +30,28 @@
     <!-- === Project metadata =============================================== -->
 
     <name>sspr</name>
-    <description>Базовый модуль части 2 (вариант 20): большие матрицы, сортировка строк и замер времени (УлГТУ)</description>
+    <description>Лабораторная работа 2.5: распределённое Spring Boot (SOA) приложение в LXC-контейнерах (УлГТУ)</description>
 
     <!-- === Build and dependency versions ================================== -->
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <java.version>21</java.version>
         <maven.compiler.release>21</maven.compiler.release>
-
-        <junit.version>5.11.4</junit.version>
-        <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
-        <maven-surefire-plugin.version>3.5.2</maven-surefire-plugin.version>
-        <maven-jar-plugin.version>3.4.2</maven-jar-plugin.version>
     </properties>
 
     <!-- === Dependencies =================================================== -->
 
     <dependencies>
         <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter</artifactId>
-            <version>${junit.version}</version>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -53,21 +61,11 @@
     <build>
         <plugins>
             <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <version>${maven-compiler-plugin.version}</version>
-            </plugin>
-
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-surefire-plugin</artifactId>
-                <version>${maven-surefire-plugin.version}</version>
-            </plugin>
-
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-jar-plugin</artifactId>
-                <version>${maven-jar-plugin.version}</version>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <mainClass>ru.ulstu.sspr.main.SsprSpringApplication</mainClass>
+                </configuration>
             </plugin>
         </plugins>
     </build>
