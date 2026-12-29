@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  === Maven project model (Part 2 base — Variant 20) ==========================
+  === Maven project model (Lab 2.4 — Distributed MPI on Java) =================
 
-  Shared core configuration for Part 2 laboratory works (Labs 2.1-2.6):
-    * Java 21 (LTS) compiler settings and UTF-8 encoding
-    * JUnit 5 test dependencies for domain, application, and presentation tests
-    * Large matrix model, generator, Variant 20 row sorter, and benchmark timer
+  Parallel Variant 20 matrix row-sorting application using MPJ Express 0.44
+  across two Proxmox LXC containers (CT 120 and CT 121, without Docker).
+
+  Prerequisites
+    * Install official mpj.jar into local ~/.m2 via scripts/mpj/setup-mpj.sh
+      (groupId=mpj, artifactId=mpj, version=0.44, scope=provided).
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -22,7 +24,7 @@
     <!-- === Project metadata =============================================== -->
 
     <name>sspr</name>
-    <description>Базовый модуль части 2 (вариант 20): большие матрицы, сортировка строк и замер времени (УлГТУ)</description>
+    <description>Лабораторная работа 2.4: параллельное MPI-приложение на Java (MPJ Express) для двух LXC-контейнеров (УлГТУ)</description>
 
     <!-- === Build and dependency versions ================================== -->
 
@@ -32,14 +34,23 @@
         <maven.compiler.release>21</maven.compiler.release>
 
         <junit.version>5.11.4</junit.version>
+        <mpj.version>0.44</mpj.version>
         <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
         <maven-surefire-plugin.version>3.5.2</maven-surefire-plugin.version>
         <maven-jar-plugin.version>3.4.2</maven-jar-plugin.version>
+        <app.mainClass>ru.ulstu.sspr.main.Application</app.mainClass>
     </properties>
 
     <!-- === Dependencies =================================================== -->
 
     <dependencies>
+        <dependency>
+            <groupId>mpj</groupId>
+            <artifactId>mpj</artifactId>
+            <version>${mpj.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
@@ -68,6 +79,13 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <version>${maven-jar-plugin.version}</version>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <mainClass>${app.mainClass}</mainClass>
+                        </manifest>
+                    </archive>
+                </configuration>
             </plugin>
         </plugins>
     </build>
