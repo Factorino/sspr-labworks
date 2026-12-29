@@ -1,23 +1,43 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  === Maven project model (Part 2 base — Variant 20) ==========================
+
+  Shared core configuration for Part 2 laboratory works (Labs 2.1-2.6):
+    * Java 21 (LTS) compiler settings and UTF-8 encoding
+    * JUnit 5 test dependencies for domain, application, and presentation tests
+    * Large matrix model, generator, Variant 20 row sorter, and benchmark timer
+-->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
+    <!-- === Project coordinates ============================================ -->
+
     <groupId>ru.ulstu.sspr</groupId>
     <artifactId>sspr</artifactId>
-    <version>1.0.0</version>
+    <version>2.0.0</version>
     <packaging>jar</packaging>
 
+    <!-- === Project metadata =============================================== -->
+
     <name>sspr</name>
-    <description>Лабораторные работы по дисциплине «Современные сервисные платформенные решения» (УлГТУ)</description>
+    <description>Базовый модуль части 2 (вариант 20): большие матрицы, сортировка строк и замер времени (УлГТУ)</description>
+
+    <!-- === Build and dependency versions ================================== -->
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.compiler.release>21</maven.compiler.release>
+
         <junit.version>5.11.4</junit.version>
+        <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
+        <maven-surefire-plugin.version>3.5.2</maven-surefire-plugin.version>
+        <maven-jar-plugin.version>3.4.2</maven-jar-plugin.version>
     </properties>
+
+    <!-- === Dependencies =================================================== -->
 
     <dependencies>
         <dependency>
@@ -28,22 +48,26 @@
         </dependency>
     </dependencies>
 
+    <!-- === Build plugins ================================================== -->
+
     <build>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.13.0</version>
+                <version>${maven-compiler-plugin.version}</version>
             </plugin>
+
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.5.2</version>
+                <version>${maven-surefire-plugin.version}</version>
             </plugin>
+
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
-                <version>3.4.2</version>
+                <version>${maven-jar-plugin.version}</version>
             </plugin>
         </plugins>
     </build>
