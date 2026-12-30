@@ -27,8 +27,6 @@ exec "${MPJ_HOME}/bin/mpjrun.sh" \
     -dev niodev \
     -machinesfile "$MACHINES_FILE" \
     -cp "$OUT_DIR" \
-    --add-opens java.base/java.lang=ALL-UNNAMED \
-    --add-opens java.base/sun.nio.ch=ALL-UNNAMED \
-    --add-opens java.base/java.net=ALL-UNNAMED \
+    -Xmx1024m \
     -Dstdout.encoding=UTF-8 \
     ru.ulstu.sspr.main.Application "$@"
